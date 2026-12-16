@@ -23,7 +23,7 @@ import { LiveDataProvider, useLiveRunStatus } from "@expops/listener-sdk";
 
 function App() {
   return (
-    <LiveDataProvider config={{ backend: "local", serverUrl: "http://127.0.0.1:8765" }}>
+    <LiveDataProvider config={{ backend: "platform", serverUrl: "http://127.0.0.1:8765" }}>
       <RunDashboard projectId="my-project" runId="run-abc123" />
     </LiveDataProvider>
   );
@@ -44,27 +44,27 @@ function RunDashboard({ projectId, runId }) {
 
 ## Backend Configuration
 
-`LiveDataProvider` accepts a `config` prop that selects between two backends:
+`LiveDataProvider` accepts a `config` prop that selects a backend. For the current Python service, use platform mode.
 
-### Local SQLite (development)
+### Platform observation
 
-Connects to the ExpOps run server via Server-Sent Events. Use this with the local filesystem backend.
+Start `expops serve` with the web extra installed. The Python service owns the
+configured metadata reader and its credentials. The client receives latest-state
+snapshots over server-sent events. A reconnect can skip intermediate changes.
 
 ```tsx
-<LiveDataProvider config={{ backend: "local", serverUrl: "http://127.0.0.1:8765" }}>
+<LiveDataProvider config={{ backend: "platform", serverUrl: "http://127.0.0.1:8765" }}>
   {children}
 </LiveDataProvider>
 ```
 
-Start the local run server first:
+### Local compatibility mode
 
-```bash
-python -m expops.web.run_server  # deprecated — used only for local SSE streaming
-```
+Use `backend: "local"` for the older Node SSE route described below.
 
 ### Firestore (GCP)
 
-Connects directly to Firestore using the Firebase JS SDK. Use this with the `gcp` KV backend.
+Connects directly to Firestore using the Firebase JS SDK. Use this for an application with its own Firebase client.
 
 ```tsx
 import { initializeApp } from "firebase/app";
@@ -193,11 +193,11 @@ The handler watches the project's SQLite database for changes and emits SSE even
 Key types exported from `@expops/listener-sdk`:
 
 ```typescript
-type BackendType = "firestore" | "local";
+type BackendType = "firestore" | "local" | "platform";
 
 type LiveDataConfig =
   | { backend: "firestore"; firebaseApp: FirebaseApp }
-  | { backend: "local"; serverUrl: string };
+  | { backend: "local" | "platform"; serverUrl: string };
 
 type ProcessRunStatus = "pending" | "running" | "completed" | "cached" | "failed";
 

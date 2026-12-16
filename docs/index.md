@@ -13,16 +13,11 @@ Welcome to the ExpOps user guide! ExpOps is a project-based experiment runner th
 - **Caching & Reproducibility**: Intelligent step-level caching with configurable backends
 - **Static & Dynamic Reporting**: Generate static charts (PNG) and interactive dynamic charts
 
-## Quick Start
+## Get started
 
-Get started with ExpOps in minutes:
-
-```bash
-pip install expops
-mkdir -p ~/expops-workspace && cd ~/expops-workspace
-expops create sklearn-basic --template sklearn-basic
-expops run sklearn-basic --local
-```
+Use the [quick start](getting-started/quick-start.md) to run a small experiment
+twice. The [YAML reference](project-structure/configuration.md) includes both
+configuration files, field definitions, path rules and validation commands.
 
 ## Documentation Structure
 
@@ -33,11 +28,3 @@ This guide is organized into the following sections:
 - **[Features](features/caching.md)**: Detailed feature documentation
 - **[Templates](project-templates/sklearn-basic.md)**: Available project templates
 - **[Web App](web-ui/local-ui.md)**: Using the ExpOps Web App
-
-## Installation
-
-The installed CLI command is **`expops`**.
-
-```bash
-pip install expops
-```
