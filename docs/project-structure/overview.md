@@ -8,7 +8,7 @@ Each ExpOps project follows a standardized directory structure that organizes co
 my-project/
 ├── configs/
 │   ├── project_config.yaml      # Main project configuration
-│   └── compute_config.yaml      # Optional cluster configuration
+│   └── compute_config.yaml      # Deployment and storage bindings
 ├── src/
 │   ├── <model_name>.py          # Model implementation (main script)
 │   ├── plot_metrics.py           # Static chart generation
@@ -19,14 +19,12 @@ my-project/
 ├── requirements-charts.txt       # Chart/reporting dependencies
 └── .<project_id>/                # Runtime directory (hidden)
     ├── envs/                     # Project virtual environments
-    ├── logs/                     # Execution logs
-    ├── cache/                    # Step/process cache
-    │   └── <version_hash>/<encoded_probe_path>/
-    └── artifacts/                # Charts and other artifacts
-        └── <version_hash>/<encoded_probe_path>/
+    └── logs/                     # Execution logs
 ```
 
-For GCP-backed backends (e.g. Firestore), set the path to your credentials file in your config (e.g. `credentials_json: src/firestore.json` or `credentials_json: firestore.json`).
+Template layouts vary. The compute file selects the physical locations of run
+records, caches and reports. Keep credentials outside source control. See
+[Storage providers](../advanced/backends.md) for examples.
 
 ## Key Components
 
@@ -35,7 +33,7 @@ For GCP-backed backends (e.g. Firestore), set the path to your credentials file 
 The `configs/` directory contains all project configuration:
 
 - **project_config.yaml**: Main configuration (required)
-- **compute_config.yaml**: Cluster execution settings (optional)
+- **compute_config.yaml**: Compute, deployment and storage settings
 
 See [Configuration Files](configuration.md) for details.
 

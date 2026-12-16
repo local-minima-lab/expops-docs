@@ -4,24 +4,32 @@ ExpOps uses NetworkX to represent and execute ML pipelines as directed acyclic g
 
 ## Pipeline Definition
 
-Pipelines are defined in `configs/project_config.yaml` under `experiment.parameters.pipeline` using two main components:
+Pipelines are defined in `configs/project_config.yaml` under `experiment.pipeline` using two main components:
 
 ### 1. Process Adjacency List (`process_adjlist`)
 
 Defines the DAG structure as a multi-line string (NetworkX adjacency list format):
 
 ```yaml
+scripts:
+  main: code/src/model.py
+  reporting: code/src/plot_metrics.py
 experiment:
-  parameters:
-    pipeline:
-      process_adjlist: |
-        feature_engineering preprocess
-        preprocess train_model
-        train_model evaluate_model
-        evaluate_model plot_metrics
+  pipeline:
+    process_adjlist: |
+      feature_engineering preprocess
+      preprocess train_model
+      train_model evaluate_model
+      evaluate_model plot_metrics
+    processes:
+      - {name: feature_engineering}
+      - {name: preprocess}
+      - {name: train_model}
+      - {name: evaluate_model}
+      - {name: plot_metrics, type: chart, code: reporting.plot_metrics}
 ```
 
-Each line defines edges: the first token is the source process, the second token is the target process that depends on it.
+Each line defines edges: the first token is the source process, each subsequent token is a direct consumer. The runner also accepts `depends_on: [upstream]` on a process. It merges these edges, rejects cycles and reports unknown dependencies. Use one adjacency list when editing the graph in the webapp.
 
 **Example**: The above creates a DAG where:
 
@@ -70,8 +78,8 @@ processes:
 - `code` (optional): Unified code reference for the process:
   - `code: "script_key.function_name"` uses the script registered under `script_key` in the top-level `scripts` map and calls `function_name`.
   - `code: "function_name"` uses the first script key in `scripts` and calls `function_name`.
-  - If omitted, ordinary processes default to a function with the same name as the process on the default script, while pure split/aggregation helper nodes can omit `code` entirely.
-- `environment`: Environment name to use (defaults to the first environment if omitted)
+  - If omitted, ordinary processes default to a function with the same name as the process on the default script, while built-in split nodes can omit `code` entirely.
+- `environment`: Named [project environment](environments.md)
 - `parameters`: Optional parameters injected by name into the process function
 - `type`: Optional type (e.g., `"chart"` for chart generation processes)
 - `data_parallelism`: Optional split configuration (see [data-parallelism](../features/data-parallelism.md))
@@ -82,29 +90,20 @@ processes:
 Processes are implemented in Python using the `@process()` decorator. The function name referenced in `code` (or the process name when `code` is omitted) must match the registered process:
 
 ```python
-from expops.core import process, step, 
+import pandas as pd
+from expops.core import process, step
 
 @process()
-def define_feature_engineering_process(test_size: float = 0.2):
-    """Process that loads and prepares data."""
-    
-    @step()
-    def load_data():
-        # Load data from file
-        df = pd.read_csv("data.csv")
-        return {'df': df.to_dict(orient='list')}
-    
+def define_feature_engineering_process(context=None):
+    with context.inputs["training"].open("rb") as stream:
+        raw = pd.read_csv(stream).to_dict(orient="list")
+
     @step()
     def clean_data(raw):
-        # Clean the data
-        df = pd.DataFrame(raw['df'])
-        # ... cleaning logic ...
-        return {'cleaned_df': df.to_dict(orient='list')}
-    
-    # Execute steps in order
-    raw = load_data()
-    cleaned = clean_data(raw=raw)
-    return cleaned
+        frame = pd.DataFrame(raw).dropna()
+        return {"cleaned_df": frame.to_dict(orient="list")}
+
+    return clean_data(raw=raw)
 ```
 
 **Key points**:
@@ -135,7 +134,7 @@ For `data_aggregation` processes, duplicate upstream keys are provided as a dict
 ExpOps automatically determines execution order based on:
 
 - **DAG structure**: Defined by `process_adjlist`
-- **Process dependencies**: Inferred from the adjacency list
+- **Process dependencies**: Combined from the adjacency list and explicit dependencies
 - **Available resources**: Distributed across workers when using cluster execution
 
 Processes execute in topological order (respecting dependencies), and independent processes run in parallel.

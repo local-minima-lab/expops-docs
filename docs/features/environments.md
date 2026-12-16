@@ -1,49 +1,29 @@
-# Environment Isolation
+# Project environments
 
-ExpOps automatically manages virtual environments for each project.
-
-## Environment Managers
-
-ExpOps supports multiple environment managers:
-
-### venv
-
-Python's built-in virtual environment manager:
-
-- Default for most projects
-- Lightweight and fast
-- Python 3.8+ required
-
-### conda
-
-Conda environment manager:
-
-- Useful for complex dependencies
-- Supports non-Python dependencies
-
-## Configuration
-
-Environment settings are configured in `configs/project_config.yaml`. Each environment has a name and one or more manager entries (`venv` or `conda`) whose value is a list of requirement files:
+Declare named software environments at the top of `project_config.yaml`.
 
 ```yaml
 environment:
-  my-project-env:
-    venv: ["my-project/requirements.txt"]
-  my-project-env-reporting:
-    venv: ["my-project/charts/requirements.txt"]
-  my-project-conda:
-    conda: ["my-project/environment.yml"]
+  model:
+    venv: code/requirements.txt
+  reporting:
+    venv: code/requirements-charts.txt
 ```
 
-Inline requirements or conda dependencies in the config are not supported; use files.
+Use one dependency document per environment. A single-item list remains readable.
+For pip includes, use `-r` or `-c` inside the requirements document. A Conda
+declaration uses `conda: code/environment.yaml`. To run in a prepared interpreter
+use `environment: {system: {}}`.
 
-## Benefits
+The first environment is the primary worker interpreter. Ordinary functions
+share it. A chart process may set `environment: reporting` to run in the
+reporting environment. Declare all packages needed by each interpreter.
 
-Environment isolation provides:
+Managed Slurm bootstrap supports named venvs and checks compatibility before
+installation. Use preinstalled mode for system or Conda environments. The
+[platform bootstrap guide](https://github.com/local-minima-lab/expops-platform/blob/staging/docs/vfs.md#worker-local-environment-bootstrap-on-slurm)
+covers prerequisites and the optional mounted wheel inputs.
 
-- **Dependency isolation**: No conflicts between projects
-- **Reproducibility**: Consistent environments
-- **Clean separation**: Training vs. reporting dependencies
-- **Easy cleanup**: Remove environments when done
-
-
+The deployment's `expops.env` supplies environment variables. Python dependency
+documents and deployment variables have separate roles. See the
+[YAML reference](../project-structure/configuration.md#compute-fields).

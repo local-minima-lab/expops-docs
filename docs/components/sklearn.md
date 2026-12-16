@@ -22,6 +22,7 @@ Loads a CSV file and splits it into feature matrix `X` and label vector `y`.
 - name: "data_source"
   component: "sklearn.csv_to_xy"
   parameters:
+    path: "data/train.csv"  # native project-relative path for this component
     label_column: "label"   # column name to use as y (required)
 ```
 
@@ -150,11 +151,30 @@ The logged values are stored step-by-step as `{"1": val1, "2": val2, ...}` and c
 
 The following config trains a LogisticRegression and an MLPClassifier in parallel, then evaluates both on the test set:
 
+For a mounted project use a Python process to load the declared input. This
+avoids relying on the native path semantics of `sklearn.csv_to_xy`. Put this in
+`src/model.py` and install the component package, pandas and scikit-learn in
+the project environment.
+
+```python
+import pandas as pd
+from expops.core import process
+
+@process()
+def data_source(context=None):
+    with context.inputs["training"].open("rb") as stream:
+        frame = pd.read_csv(stream)
+    labels = frame.pop("label")
+    return {"X": frame.values, "y": labels.values}
+```
+
 ```yaml
+scripts:
+  main: code/src/model.py
+data:
+  inputs:
+    training: {path: input/train.csv, mode: stream}
 experiment:
-  cache:
-    backend:
-      type: local
   pipeline:
     process_adjlist: |
       data_source split_data
@@ -166,9 +186,7 @@ experiment:
       train_mlp predict_mlp
     processes:
       - name: "data_source"
-        component: "sklearn.csv_to_xy"
-        parameters:
-          label_column: "label"
+        code: main.data_source
 
       - name: "split_data"
         component: "sklearn.train_test_split"

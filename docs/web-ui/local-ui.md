@@ -22,7 +22,7 @@ The web app uses a three-step selector to navigate to a project:
 
 ### Pipeline DAG Viewer
 
-Each project page displays the pipeline's directed acyclic graph (DAG), showing the step dependency structure defined in `project_config.yaml`.
+Each project page displays the pipeline's directed acyclic graph (DAG), showing the process dependency structure defined in `project_config.yaml`.
 
 ### Run Monitoring
 
@@ -30,7 +30,7 @@ Navigate to a run to see:
 
 - **Per-process status** — pending, running, completed, cached, or failed
 - **Timing information** — start time, end time, and duration for each process
-- **Live updates** — real-time status streaming via the [Listener SDK](listener-sdk.md), using either Firestore or a local SSE endpoint depending on the backend
+- **Live updates** — real-time status streaming via the [Listener SDK](listener-sdk.md), using the configured observation backend
 
 ### Dynamic Charts
 
@@ -49,19 +49,13 @@ The ExpOps GitHub App must be installed on a repository before the web app can c
 
 If the app is not installed, the web app will display an installation prompt with a link to install it.
 
-## Backend Configuration
+## Monitoring a run
 
-The web app reads the `experiment.cache.backend` section from `project_config.yaml` to determine how to stream live run data:
+On staging, choose **View Runs** and select **Run server** or **Shared storage**.
+The run server can start a run. Shared storage reads the configured metadata
+store and published files through the I/O service. It needs access to the same
+records and mounts as the experiment. It cannot see a SQLite database or folder
+that exists only on a remote cluster.
 
-- **`type: gcp`** — connects directly to Firestore using the Firebase JS SDK for real-time updates
-- **`type: local`** — connects to a local run server via SSE (requires the run server to be running on your machine)
-
-For Firestore-based projects, the web app also needs a Firebase API key, provided via:
-
-- `firebase_api_key` in the backend config
-- `firebase_api_key_file` — path to a file containing the key
-- `FIREBASE_API_KEY` or `NEXT_PUBLIC_FIREBASE_API_KEY` environment variable
-
-See [Backends](../advanced/backends.md) for full backend configuration details.
-
----
+The connection dialog reads the compute YAML and accepts a deployment override.
+Use the experiment's metadata project ID. See [Storage providers](../advanced/backends.md).

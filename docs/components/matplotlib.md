@@ -140,7 +140,7 @@ experiment:
 
 | | `expops-matplotlib` component | Custom `@chart()` function |
 |---|---|---|
-| Setup | `pip install expops-matplotlib` | Write Python in `src/charts/` |
+| Setup | `pip install expops-matplotlib` | Write Python in `src/` |
 | Config | `component: "matplotlib.BarChart.render"` | `reporting.static_entrypoint` |
 | Customisation | Parameters only | Full matplotlib API |
 | Best for | Standard bar charts, histograms | Custom layouts, multi-panel figures |

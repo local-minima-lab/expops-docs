@@ -12,88 +12,46 @@ The rest of this page covers custom `@chart()` functions, which give you full co
 
 Static charts generate PNG image files that are saved to disk.
 
-**Configuration**: Chart entrypoints are configured in `project_config.yaml` under `reporting.static_entrypoint`. See the Probe paths and Chart Dependencies sections below for details.
+Register the chart script under `scripts.reporting`, then select
+`code: reporting.my_chart` in `experiment.pipeline.processes`. Include dependencies
+on the metric producers. Probe selectors determine which recorded metrics to read.
 
-### Chart Functions
-
-Functions decorated with `@chart()` generate visualizations. **Chart functions have strict requirements**:
-
-#### Required Function Signature
-
-**Every static chart function MUST:**
-
-1. Accept `metrics` as the first parameter (Dict[str, Any])
-2. Accept `ctx` as the second parameter (ChartContext), for metrics and optional context
-3. Use `plt.savefig()` to save figures (the process runs with cwd set to the output directory; all files written there are synced to artifacts)
-
-```python
-from expops.reporting import chart, ChartContext
-from typing import Dict, Any
-import matplotlib.pyplot as plt
-
-@chart()
-def plot_metrics(metrics: Dict[str, Any], ctx: ChartContext) -> None:
-    """
-    Chart function signature requirements:
-    - metrics: Dict containing metrics from probe_paths (REQUIRED)
-    - ctx: ChartContext for metrics and run context (REQUIRED)
-    - Returns: None (void function)
-    """
-    # Access metrics directly from the metrics dict
-    # Keys are probe_path keys or resolved paths (see Probe paths section)
-    train_metrics = metrics.get('train', {})
-    eval_metrics = metrics.get('eval', {})
-    
-    # Extract specific metric values
-    train_acc = train_metrics.get('accuracy', {})
-    eval_acc = eval_metrics.get('accuracy', {})
-    
-    # Generate matplotlib plot
-    fig, ax = plt.subplots(figsize=(10, 6))
-    # ... plotting code ...
-    
-    # Use plt.savefig() with a relative path; cwd is the process output dir
-    plt.savefig('plot_metrics.png', dpi=150)
-    plt.close(fig)
-```
-
-**Note**: The function name should match the chart `name` defined in `project_config.yaml`, or be registered via the `@chart()` decorator.
-
-### Metrics Access
-
-Metrics are passed directly to chart functions via the `metrics` parameter:
-
-- **Metrics structure**: The `metrics` dict is keyed by your probe_path keys (when an XPath matches one node) or by resolved probe path strings (when an XPath matches multiple nodes). See [Probe paths](#probe-paths) for how keys are determined.
-- **Access pattern**: `metrics.get('key', {})` returns metrics for that key (either a config key or a resolved probe path)
-- **Metric values**: Each probe path contains metrics logged from that process/step
-- **Step-based metrics**: Metrics logged with `step=` parameter are stored as dicts like `{"1": value1, "2": value2, ...}`
-
-**Example**:
-
-Given this config:
 ```yaml
-reporting:
-  charts:
-    - name: "my_chart"
-      probe_paths:
-        train: "//*[@name='train_model']"
-        eval: "//*[@name='evaluate_model']"
+scripts:
+  main: code/src/model.py
+  reporting: code/src/plot_metrics.py
+experiment:
+  pipeline:
+    process_adjlist: |
+      train_model evaluate_model
+      evaluate_model my_chart
+    processes:
+      - name: train_model
+      - name: evaluate_model
+      - name: my_chart
+        type: chart
+        code: reporting.my_chart
+        probe_paths:
+          train: "//*[@name='train_model']"
+          eval: "//*[@name='evaluate_model']"
 ```
 
-The chart function receives:
+### Chart functions
+
+In `src/plot_metrics.py`, the chart receives the selected metrics. Accept `ctx`
+to write directly to the report directory. This example requires Matplotlib.
+
 ```python
+from expops.reporting import chart
+from matplotlib.figure import Figure
+
 @chart()
-def my_chart(metrics: Dict[str, Any], ctx: ChartContext) -> None:
-    import matplotlib.pyplot as plt
-    # metrics['train'] contains metrics from train_model process
-    train_data = metrics.get('train', {})
-    
-    # metrics['eval'] contains metrics from evaluate_model process
-    eval_data = metrics.get('eval', {})
-    
-    # Access specific metrics (will be a dict)
-    train_acc = train_data.get('accuracy', {})
-    eval_acc = eval_data.get('accuracy', {})
+def my_chart(metrics, ctx):
+    fig = Figure()
+    labels = ["train", "eval"]
+    values = [metrics[label]["accuracy"]["1"] for label in labels]
+    fig.subplots().bar(labels, values)
+    fig.savefig(ctx.output_dir / "accuracy.png")
 ```
 
 ### Probe paths
@@ -121,17 +79,14 @@ Common patterns:
 
 ### Output
 
-Static charts produce image files (PNG) saved under the unified artifacts layout:
-```
-.<project_id>/artifacts/<version_hash>/<encoded_probe_path>/<chart_name>.png
-```
-In GCS: `gs://<bucket>/<project_id>/artifacts/<version_hash>/<encoded_probe_path>/<chart_name>.png`
+ExpOps publishes the files in the chart output directory through the `artefact`
+mount and records their references in the metadata store.
 
 ## Dynamic Charts
 
 Dynamic charts provide real-time, interactive visualizations.
 
-**Configuration**: Dynamic charts are defined as **pipeline processes** in `project_config.yaml` (under `experiment.parameters.pipeline.processes`). Each dynamic chart process must have:
+**Configuration**: Dynamic charts are defined as **pipeline processes** in `project_config.yaml` (under `experiment.pipeline.processes`). Each dynamic chart process must have:
 
 - `code` - a unified code reference that points to your JS chart script and function (e.g. `code: "reporting_js.nn_losses"`), where `reporting_js` is defined under `scripts:` at the top of the config
 - `chart_type: "dynamic"`
@@ -142,7 +97,7 @@ Dynamic charts provide real-time, interactive visualizations.
 **Config** (excerpt from premier-league): register the JS script under `scripts`, then add a process with `chart_type: "dynamic"`:
 
 ```yaml
-# Under experiment.parameters.pipeline.processes:
+# Under experiment.pipeline.processes:
         - name: "nn_losses"
           code: "reporting_js.nn_losses"
           environment: "premier-league-env-reporting"

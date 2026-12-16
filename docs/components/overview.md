@@ -17,7 +17,7 @@ pip install expops-sklearn      # sklearn estimators, data loading, splitting
 pip install expops-matplotlib   # bar charts, histograms
 ```
 
-The packages must be installed in the environment where you invoke `expops run`, not inside the project's isolated virtual environment.
+Include the component packages in the project requirements so they are available to the worker interpreter as well.
 
 ## Using Components in Config
 

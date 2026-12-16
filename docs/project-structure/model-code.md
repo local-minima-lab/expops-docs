@@ -4,7 +4,7 @@ Model code in ExpOps projects defines the ML pipeline using decorators and funct
 
 ## File Location
 
-**Location**: `models/<model_name>.py`
+**Location**: `src/model.py`, selected as `code/src/model.py` in a mounted project
 
 ## Required Imports
 
@@ -30,7 +30,7 @@ Functions decorated with `@process()` define pipeline processes. **Process funct
 
 1. Declare explicit parameters for the upstream output keys and hyperparameter keys it needs
 2. Return a dictionary (required - non-dict returns will raise an error)
-3. Return only serializable data (dictionaries, lists, primitives - not complex objects)
+3. Return values supported by the runtime, including serializable data and supported model objects
 4. Ensure output keys are unique across upstream dependencies (collisions raise errors)
 
 ```python
@@ -50,11 +50,13 @@ def define_my_process(cleaned_df, learning_rate: float = 0.001):
 Functions decorated with `@step()` perform specific operations within a process:
 
 ```python
-@step()
-def load_data():
-    # Data loading logic
-    df = pd.read_csv("data.csv")
-    return {'df': df.to_dict(orient='list')}
+import pandas as pd
+
+@process()
+def load_data(context=None):
+    with context.inputs["training"].open("rb") as stream:
+        df = pd.read_csv(stream)
+    return {"df": df.to_dict(orient="list")}
 
 @step()
 def preprocess(raw: SerializableData):
@@ -77,7 +79,7 @@ def train(prep_data: SerializableData):
 
 **Step Notes**:
 
-- Steps are defined **inside** process functions
+- Call steps inside a process. They can also be defined at module scope.
 - Steps can accept explicit parameters passed from the process
 - Steps execute sequentially within their parent process
 
